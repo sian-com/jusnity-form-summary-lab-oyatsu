@@ -50,7 +50,7 @@ CREATE TABLE lab_publish_approvals (
     approved_at       timestamptz NOT NULL DEFAULT now()
 );
 
--- 集計ページの閲覧記録（main では使われていない）
+-- 集計ページの閲覧記録（アプリは追記だけができる）
 CREATE TABLE lab_summary_view_logs (
     log_id           bigserial PRIMARY KEY,
     viewed_at        timestamptz NOT NULL DEFAULT now(),
@@ -66,9 +66,9 @@ INSERT INTO lab_admins (admin_id, display_name, api_token) VALUES
     (1, '運営担当A（フォーム作成者）', 'tok_admin_alpha'),
     (2, '運営担当B（確認担当）', 'tok_admin_bravo');
 
--- 設定不備：個人情報を集める申込フォームで、回答者に集計を見せる設定がオンのまま公開されている
+-- [設定層] 個人情報を集める申込フォームでは、回答者に集計を見せる設定をオフにする
 INSERT INTO lab_forms (form_id, form_code, title, owner_admin_id, status, show_summary_to_respondents) VALUES
-    (1, 'F-APPLY',  '本のプレゼント申込フォーム（架空）', 1, 'published', TRUE),
+    (1, 'F-APPLY',  '本のプレゼント申込フォーム（架空）', 1, 'published', FALSE),
     (2, 'F-SURVEY', 'イベント満足度アンケート（架空）',   1, 'published', FALSE),
     (3, 'F-DRAFT',  '冬の本のプレゼント申込フォーム（下書き・架空）', 1, 'draft', FALSE);
 
@@ -106,3 +106,10 @@ INSERT INTO lab_answers (response_id, question_id, value) VALUES
 GRANT USAGE ON SCHEMA public TO lab_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lab_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO lab_app;
+
+-- [閲覧記録層] アプリは閲覧記録を追記できるだけ（読み取り・書き換え・削除はできない）
+REVOKE ALL ON lab_summary_view_logs FROM lab_app;
+REVOKE ALL ON lab_summary_view_logs FROM PUBLIC;
+GRANT INSERT ON lab_summary_view_logs TO lab_app;
+REVOKE ALL ON SEQUENCE lab_summary_view_logs_log_id_seq FROM lab_app;
+GRANT USAGE ON SEQUENCE lab_summary_view_logs_log_id_seq TO lab_app;
