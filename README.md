@@ -24,7 +24,7 @@
 
 ```text
 [申込者A・申込者B（架空）]
-   │  POST /forms/F-APPLY/responses  → 受付番号（Cookie: lab_receipt）
+   │  POST /forms/F-APPLY/responses  → 受付番号（Cookie: lab_receipt。画面に出る「回答番号 R-000xx」とは別の値）
    │  GET  /forms/F-APPLY/complete   → 送信完了画面に「前の回答を表示」が出る（設定がオン）
    │  GET  /forms/F-APPLY/summary    → 他の申込者の氏名・住所・電話番号・メールアドレスが設問ごとに並ぶ
    ▼
@@ -92,17 +92,19 @@ docker compose down -v
 
 `verify_fixed.sh` は起動直後の環境で流してください（下書きフォームと設定はスクリプトが毎回戻しますが、初期データの設定がオフであることも確かめるためです）。各層を別々に確かめ、どれか1層の修正を戻すと落ちます。全部通ると `ALL FIXED VERIFICATION CHECKS PASSED` を出します。
 
+`verify_fixed.sh` は `solution` の答えに合わせた専用の検査で、状態コードや `detail` の文言、閲覧記録の `decision` の値まで `solution` と完全に一致することを求めます。自分で直したコードがより厳しい形（たとえば設定が誤ってオンでも回答者の集計アクセスを `403` で全部拒否する）の場合は、`verify_fixed.sh` が落ちても誤りとは限りません。README の「4つの層を修正する」の条件を満たしているかで判断してください。
+
 ### `solution` で確かめる範囲と残る権限
 
 - 設定層：`F-APPLY` の設定がオフ、送信完了画面に集計へのリンクが無い、オンにする要求は `409` で設定も変わらない。`F-SURVEY` はオンにでき、リンクが出て、回答者が件数の集計を見られる。
 - 権限層：検査のために DB で `F-APPLY` の設定を直接オンに戻し、それでも回答者へ個人情報の設問（氏名・住所・電話番号・メールアドレス）が返らないことを確かめる。運営担当は全回答を見られ、`my-response` は本人の回答だけを返す。`Cache-Control: no-store` を付ける。
 - 公開前の確認層：承認なし・自己承認・設定の点検で不合格の3つが拒否され、別の運営担当の承認と設定オフのそろった公開だけが通る。
 - 閲覧記録層：その回の集計アクセス7件が順番どおり1件ずつ記録され、架空の氏名・電話番号・受付番号が記録に入っていない。`lab_app` は `lab_summary_view_logs` に `INSERT` だけができ、`SELECT`・`UPDATE`・`DELETE` は `42501` で拒否される。
-- `lab_app` に残る権限：ほかのテーブル（`lab_forms`、`lab_questions`、`lab_responses`、`lab_answers`、`lab_publish_approvals`、`lab_admins`）への `SELECT`・`INSERT`・`UPDATE`・`DELETE` と、シーケンスの `USAGE`・`SELECT`。列単位の最小権限や、運営担当トークンの保管方法（平文の固定デモトークン）は、この教材の範囲外です。
+- `lab_app` に残る権限：ほかのテーブル（`lab_forms`、`lab_questions`、`lab_responses`、`lab_answers`、`lab_publish_approvals`、`lab_admins`）への `SELECT`・`INSERT`・`UPDATE`・`DELETE` と、シーケンスの `USAGE`・`SELECT`。列単位の最小権限や、運営担当トークンの保管方法（平文の固定デモトークン）は、この教材の範囲外です。受付番号は Cookie（`HttpOnly`）に入れていますが、送信直後の JSON の本文（`receipt`）にも同じ値を返しています。受付番号の受け渡し方法の見直しも、この教材の範囲外です。
 - 確かめていないこと：承認後に設定を変えたときの承認の取り消し、運営担当の権限の細分化、エスカレーションルール、記録の保管期間。
 
 ## 関連リンク（Jusnity）
 
-- 解説記事：[フォームの集計表示設定と個人情報｜おてらおやつクラブ・バリューブックスの事例とDocker公開ラボ（Jusnity）](https://jusnity.shian.space/blog/form-summary-lab-oyatsu/)
+- 解説記事：[フォームの集計表示設定と個人情報｜Docker公開ラボ（Jusnity）](https://jusnity.shian.space/blog/form-summary-lab-oyatsu/)
 - 実践演習の例題：[Jusnity の例題一覧](https://jusnity.shian.space/drills/)
 - 法人研修・相談：[お問い合わせ（初回相談・見積もり無料）](https://jusnity.shian.space/contact/)

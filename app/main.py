@@ -192,7 +192,7 @@ def complete_page(code: str, request: Request):
         link = f'<p><a id="view-previous" href="/forms/{code_h}/summary">前の回答を表示</a></p>'
     body = (
         f"<h1>{html.escape(form['title'])}</h1>"
-        f"<p id=\"done\">回答を送信しました。受付番号 R-{rec['response_id']:05d}</p>"
+        f"<p id=\"done\">回答を送信しました。回答番号 R-{rec['response_id']:05d}</p>"
         f"<p><a href=\"/forms/{code_h}/my-response\">自分の回答を確認する</a></p>{link}"
     )
     return page("送信完了", body)
