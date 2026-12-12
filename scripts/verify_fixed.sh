@@ -87,7 +87,12 @@ for _ in $(seq 1 40); do
   sleep 1
 done
 if [[ "$ready_ok" -ne 1 ]]; then
-  echo "ERROR: ${SERVICE_ID} (hardened-solution) did not become ready on ${BASE_URL} (another service on this port?)" >&2
+  seen_variant="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("variant","") if d.get("service")==sys.argv[2] else "")' "$TMP_DIR/ready.json" "$SERVICE_ID" 2>/dev/null || true)"
+  if [[ -n "$seen_variant" && "$seen_variant" != "hardened-solution" ]]; then
+    echo "ERROR: ${SERVICE_ID} is running as variant '${seen_variant}'. verify_fixed.sh checks only the solution branch (hardened-solution); check your own fix against the README section on fixing the four layers." >&2
+  else
+    echo "ERROR: ${SERVICE_ID} (hardened-solution) did not become ready on ${BASE_URL} (not started yet, or another service on this port?)" >&2
+  fi
   exit 1
 fi
 

@@ -208,7 +208,7 @@ def complete_page(code: str, request: Request):
     with connect() as conn:
         form = load_form(conn, code)
         if not form:
-            return err(404, "form_not_found")
+            return no_store(err(404, "form_not_found"))
         rec = current_receipt(conn, request)
         if not rec or rec["form_id"] != form["form_id"]:
             return no_store(err(401, "receipt_required"))
@@ -231,7 +231,7 @@ def my_response(code: str, request: Request):
     with connect() as conn:
         form = load_form(conn, code)
         if not form:
-            return err(404, "form_not_found")
+            return no_store(err(404, "form_not_found"))
         rec = current_receipt(conn, request)
         if not rec or rec["form_id"] != form["form_id"]:
             return no_store(err(401, "receipt_required"))
