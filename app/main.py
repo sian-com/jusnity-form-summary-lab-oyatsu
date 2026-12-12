@@ -85,7 +85,8 @@ def has_personal_questions(conn, form_id: int) -> bool:
 
 
 def summary_visible_to_respondents(conn, form) -> bool:
-    # [設定層] 個人情報を集めるフォームでは、設定値に関係なく回答者に集計を見せない
+    # [設定層] 送信完了画面に集計へのリンクを出すかどうか。個人情報を集めるフォームでは、設定値に関係なくリンクを出さない
+    # （/summary そのものの認可は summary() で判定し、設定がオンなら個人情報でない設問の件数だけを回答者に返す）
     return bool(form["show_summary_to_respondents"]) and not has_personal_questions(conn, form["form_id"])
 
 

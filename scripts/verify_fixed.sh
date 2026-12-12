@@ -9,7 +9,16 @@ BASE_URL="http://127.0.0.1:${PORT}"
 SERVICE_ID="jusnity-form-summary-lab"
 
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+# 検査のために DB で設定を強制的にオンにした後で失敗しても、設定をオフへ戻してから終わる
+RESTORE_FLAGS=0
+cleanup() {
+  if [[ "$RESTORE_FLAGS" == "1" ]]; then
+    psql_db "UPDATE lab_forms SET show_summary_to_respondents = FALSE WHERE form_code IN ('F-APPLY', 'F-DRAFT');" >/dev/null 2>&1 \
+      || echo "WARN: could not restore show_summary_to_respondents; run docker compose down -v before retrying" >&2
+  fi
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
 
 # 検査の目印は実行のたびに変える
 RUN_ID="$(date +%s)${RANDOM}"
@@ -141,12 +150,20 @@ expect_code "$code" "200" "disable summary on survey form"
 echo "PASS [1]: F-APPLY summary is off, cannot be re-enabled (409, unchanged), and the survey summary still works."
 
 echo "=== [2] Layer 2 (authorization): even if the setting is forced back on, respondents never get personal answers ==="
+RESTORE_FLAGS=1
 forced="$(psql_db "UPDATE lab_forms SET show_summary_to_respondents = TRUE WHERE form_code = 'F-APPLY' RETURNING form_code;")"
 [[ "$forced" == "F-APPLY" ]] || fail "could not force F-APPLY setting on for the check (got ${forced})"
 code="$(submit_apply "$TMP_DIR/sub_b.json" "$MARK_B" "090-0000-0092" "$MAIL_B" "図鑑" F-APPLY)"
 expect_code "$code" "201" "submit respondent B"
 RCPT_B="$(lab get "$TMP_DIR/sub_b.json" receipt)"
 RESP_B="$(lab get "$TMP_DIR/sub_b.json" response_id)"
+# 設定が誤ってオンでも、個人情報を集めるフォームの送信完了画面に集計へのリンクを出さない
+code="$(http_code "$TMP_DIR/complete_b.html" -H "Cookie: lab_receipt=${RCPT_B}" "${BASE_URL}/forms/F-APPLY/complete")"
+expect_code "$code" "200" "respondent B completion page (setting forced on)"
+grep -q 'id="done"' "$TMP_DIR/complete_b.html" || fail "completion page lost its confirmation text (setting forced on)"
+if grep -q '/summary' "$TMP_DIR/complete_b.html" || grep -q '前の回答を表示' "$TMP_DIR/complete_b.html"; then
+  fail "completion page of F-APPLY links to the summary when the setting is forced on"
+fi
 
 code="$(curl -sS -D "$TMP_DIR/summary_b.hdr" -o "$TMP_DIR/summary_b.json" -w '%{http_code}' -m 5 -H "Cookie: lab_receipt=${RCPT_B}" "${BASE_URL}/forms/F-APPLY/summary")"
 expect_code "$code" "200" "respondent B opens F-APPLY summary (setting forced on)"
